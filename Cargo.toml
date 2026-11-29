@@ -1,0 +1,17 @@
+[package]
+name = "qwertycard"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.85"
+description = "Generate printable QWERTY password cards"
+
+[dependencies]
+anyhow = "1.0"
+clap = { version = "4.5", features = ["derive"] }
+rand = "0.8"
+# PDF output. On by default; build without it using `--no-default-features`.
+printpdf = { version = "0.7", optional = true }
+
+[features]
+default = ["pdf"]
+pdf = ["dep:printpdf"]

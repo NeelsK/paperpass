@@ -1,0 +1,10 @@
+/target
+# Generated cards are secrets
+/cards/
+*.pdf
+*.svg
+card_*.txt
+# Editor and OS files
+.idea/
+.vscode/
+.DS_Store

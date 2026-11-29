@@ -23,6 +23,8 @@ Needs Rust 1.85 or later (edition 2024).
 qwertycard                     # one text card in ./cards
 qwertycard -c 3 -f svg         # three SVG cards
 qwertycard -p                  # PDF (same as -f pdf)
+qwertycard -p --dark           # PDF, black card
+qwertycard -c 2 -p --label     # two PDFs, each marked with its number and date
 qwertycard --stdout            # print a text card to the terminal, no files
 qwertycard -o ~/tmp/cards -p   # choose the output folder
 ```
@@ -35,13 +37,17 @@ qwertycard -o ~/tmp/cards -p   # choose the output folder
 | `-p, --pdf` | Shortcut for `--format pdf` |
 | `--stdout` | Print text cards to the terminal instead of writing files |
 | `-l, --layout letters\|full` | `letters`: the 26 letter keys (default). `full`: all 46 unshifted keys |
+| `--dark` | Black card with white keys instead of the default white card |
+| `--label` | Print the card number and date on the card (off by default) |
 | `--allow-ambiguous` | Also use `l 1 I \| O 0 ' " \``, which are easy to misread on paper |
 | `--force` | Overwrite existing card files |
 
 SVG and PDF cards are A4 pages with the card's front and back side by side at
-bank-card size (85.6 × 54 mm). The front is black with one key per letter, split
-diagonally: the key's letter on the black half, the card's character on the
-white half, and the space-bar code below. The back shows how to build a
+bank-card size (85.6 × 54 mm). The front has one key per letter, split
+diagonally: the key's letter on the grey half, the card's character on the
+white half, and the space-bar code below. The default is a white card with black
+keys; `--dark` gives a black card with white keys, which uses far more ink and
+shows a thin white border on direct-to-card printers. The back shows how to build a
 password. Cut around both sides as one piece, fold on the dashed line and glue.
 The PDF uses the built-in Courier Bold font, so no font file is needed; the SVG
 asks for DejaVu Sans Mono, Menlo or Consolas.

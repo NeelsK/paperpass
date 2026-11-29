@@ -8,7 +8,8 @@
 use crate::card::Card;
 
 /// Plain-text card, rows staggered like a keyboard.
-pub fn text(card: &Card, index: usize, date: &str) -> String {
+/// `label` is the date for the "card #NNN · date" line, or `None` to leave it off.
+pub fn text(card: &Card, index: usize, label: Option<&str>) -> String {
     const CELL: usize = 3;
     let mut out = format!("=== QWERTY card #{index:03} ===\n\n");
     for (row, offset) in card.layout.rows().iter().zip(card.layout.offsets()) {
@@ -29,8 +30,10 @@ pub fn text(card: &Card, index: usize, date: &str) -> String {
     }
     out.push_str(&format!("Space bar: {}\n\n", card.space_code));
     out.push_str("Password = space-bar code + your secret + site name,\n");
-    out.push_str("typing your secret and the site name through the card.\n\n");
-    out.push_str(&format!("card #{index:03} · {date}\n"));
+    out.push_str("typing your secret and the site name through the card.\n");
+    if let Some(date) = label {
+        out.push_str(&format!("\ncard #{index:03} · {date}\n"));
+    }
     out
 }
 
@@ -63,6 +66,86 @@ pub enum Shape {
         fill: Grey,
         text: String,
     },
+}
+
+/// Colours for one card design.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Theme {
+    /// Card background.
+    card: Grey,
+    /// Thin line around the card's edge (a cutting guide on light cards).
+    edge: Option<Grey>,
+    /// Key and space-bar outlines.
+    outline: Grey,
+    /// Top-left half of a key, behind the key letter.
+    key_top: Grey,
+    /// Bottom-right half of a key, behind the card's character.
+    key_bottom: Grey,
+    /// Space bar fill.
+    space: Grey,
+    /// Key letters and the back's main text.
+    ink: Grey,
+    /// Characters on the key's bottom half and the space bar.
+    ink_on_bottom: Grey,
+    /// Secondary text.
+    muted: Grey,
+}
+
+impl Theme {
+    /// White keys on a black card.
+    pub fn dark() -> Self {
+        Theme {
+            card: BLACK,
+            edge: None,
+            outline: WHITE,
+            key_top: BLACK,
+            key_bottom: WHITE,
+            space: WHITE,
+            ink: WHITE,
+            ink_on_bottom: BLACK,
+            muted: MID,
+        }
+    }
+
+    /// Black keys on a white card (the default): far less ink, and no white
+    /// border problem on direct-to-card printers.
+    pub fn light() -> Self {
+        Theme {
+            card: WHITE,
+            edge: Some(0.75),
+            outline: BLACK,
+            key_top: 0.85,
+            key_bottom: WHITE,
+            space: WHITE,
+            ink: BLACK,
+            ink_on_bottom: BLACK,
+            muted: 0.4,
+        }
+    }
+}
+
+/// Card outline and background.
+fn card_blank(shapes: &mut Vec<Shape>, t: &Theme, ox: f32, oy: f32) {
+    let inset = match t.edge {
+        Some(edge) => {
+            shapes.push(Shape::Poly {
+                pts: rounded_rect(ox, oy, CARD_W, CARD_H, CARD_R),
+                fill: edge,
+            });
+            0.25
+        }
+        None => 0.0,
+    };
+    shapes.push(Shape::Poly {
+        pts: rounded_rect(
+            ox + inset,
+            oy + inset,
+            CARD_W - 2.0 * inset,
+            CARD_H - 2.0 * inset,
+            CARD_R - inset,
+        ),
+        fill: t.card,
+    });
 }
 
 pub const PAGE_W: f32 = 210.0;
@@ -128,23 +211,29 @@ fn clip_half_plane(poly: &[(f32, f32)], a: (f32, f32), b: (f32, f32)) -> Vec<(f3
 
 /// One key: white outline, black top-left half with the key letter in white,
 /// white bottom-right half with the card's character in black.
-fn key(shapes: &mut Vec<Shape>, x: f32, y: f32, w: f32, h: f32, key_char: char, printed: char) {
+fn key(
+    shapes: &mut Vec<Shape>,
+    t: &Theme,
+    (x, y, w, h): (f32, f32, f32, f32),
+    key_char: char,
+    printed: char,
+) {
     let r = w * 0.2;
     let border = w * 0.06;
     shapes.push(Shape::Poly {
         pts: rounded_rect(x, y, w, h, r),
-        fill: WHITE,
+        fill: t.outline,
     });
     let (ix, iy, iw, ih) = (x + border, y + border, w - 2.0 * border, h - 2.0 * border);
     let inner = rounded_rect(ix, iy, iw, ih, r - border);
     shapes.push(Shape::Poly {
         pts: inner.clone(),
-        fill: BLACK,
+        fill: t.key_top,
     });
     // Diagonal from bottom-left to top-right; keep the bottom-right half.
     shapes.push(Shape::Poly {
         pts: clip_half_plane(&inner, (ix, iy + ih), (ix + iw, iy)),
-        fill: WHITE,
+        fill: t.key_bottom,
     });
 
     let size = w * 0.6;
@@ -154,7 +243,7 @@ fn key(shapes: &mut Vec<Shape>, x: f32, y: f32, w: f32, h: f32, key_char: char, 
         iy + pad * 0.4 + size * 0.76,
         size,
         Anchor::Start,
-        WHITE,
+        t.ink,
         key_char.to_ascii_uppercase().to_string(),
     ));
     shapes.push(label(
@@ -162,16 +251,13 @@ fn key(shapes: &mut Vec<Shape>, x: f32, y: f32, w: f32, h: f32, key_char: char, 
         iy + ih - pad * 0.9,
         size,
         Anchor::End,
-        BLACK,
+        t.ink_on_bottom,
         printed.to_string(),
     ));
 }
 
-fn front(shapes: &mut Vec<Shape>, card: &Card, ox: f32, oy: f32) {
-    shapes.push(Shape::Poly {
-        pts: rounded_rect(ox, oy, CARD_W, CARD_H, CARD_R),
-        fill: BLACK,
-    });
+fn front(shapes: &mut Vec<Shape>, t: &Theme, card: &Card, ox: f32, oy: f32) {
+    card_blank(shapes, t, ox, oy);
 
     let rows = card.layout.rows();
     let offsets = card.layout.offsets();
@@ -208,7 +294,7 @@ fn front(shapes: &mut Vec<Shape>, card: &Card, ox: f32, oy: f32) {
         for (i, k) in row.iter().enumerate() {
             let x = left + (offset + i as f32) * pitch;
             let y = top + r as f32 * row_pitch;
-            key(shapes, x, y, key_w, key_h, *k, card.get(*k));
+            key(shapes, t, (x, y, key_w, key_h), *k, card.get(*k));
         }
     }
 
@@ -218,23 +304,32 @@ fn front(shapes: &mut Vec<Shape>, card: &Card, ox: f32, oy: f32) {
     let sy = oy + space_y;
     shapes.push(Shape::Poly {
         pts: rounded_rect(sx, sy, sw, SPACE_H, 1.2),
-        fill: WHITE,
+        fill: t.outline,
+    });
+    let b = 0.3;
+    shapes.push(Shape::Poly {
+        pts: rounded_rect(sx + b, sy + b, sw - 2.0 * b, SPACE_H - 2.0 * b, 1.2 - b),
+        fill: t.space,
     });
     shapes.push(label(
         sx + sw / 2.0,
         sy + SPACE_H * 0.78,
         5.0,
         Anchor::Middle,
-        BLACK,
+        t.ink_on_bottom,
         card.space_code.clone(),
     ));
 }
 
-fn back(shapes: &mut Vec<Shape>, index: usize, date: &str, ox: f32, oy: f32) {
-    shapes.push(Shape::Poly {
-        pts: rounded_rect(ox, oy, CARD_W, CARD_H, CARD_R),
-        fill: BLACK,
-    });
+fn back(
+    shapes: &mut Vec<Shape>,
+    t: &Theme,
+    index: usize,
+    label_date: Option<&str>,
+    ox: f32,
+    oy: f32,
+) {
+    card_blank(shapes, t, ox, oy);
 
     // "CODE + SECRET + SITE" centred, with what each part means underneath.
     // Widths are in characters (monospace), so the gaps around "+" are equal.
@@ -254,17 +349,17 @@ fn back(shapes: &mut Vec<Shape>, index: usize, date: &str, ox: f32, oy: f32) {
     for (i, (big, small)) in columns.iter().enumerate() {
         if i > 0 {
             x += GAP * ch;
-            shapes.push(label(x + ch / 2.0, cy, BIG, Anchor::Middle, WHITE, "+"));
+            shapes.push(label(x + ch / 2.0, cy, BIG, Anchor::Middle, t.ink, "+"));
             x += (1.0 + GAP) * ch;
         }
         let w = big.len() as f32 * ch;
-        shapes.push(label(x + w / 2.0, cy, BIG, Anchor::Middle, WHITE, *big));
+        shapes.push(label(x + w / 2.0, cy, BIG, Anchor::Middle, t.ink, *big));
         shapes.push(label(
             x + w / 2.0,
             cy + 4.6,
             2.6,
             Anchor::Middle,
-            MID,
+            t.muted,
             *small,
         ));
         x += w;
@@ -274,23 +369,25 @@ fn back(shapes: &mut Vec<Shape>, index: usize, date: &str, ox: f32, oy: f32) {
         cy + 12.0,
         2.4,
         Anchor::Middle,
-        MID,
+        t.muted,
         "type secret and site name through the card",
     ));
 
-    shapes.push(label(
-        ox + CARD_W - 5.0,
-        oy + CARD_H - 4.5,
-        2.4,
-        Anchor::End,
-        MID,
-        format!("card #{index:03}  {date}"),
-    ));
+    if let Some(date) = label_date {
+        shapes.push(label(
+            ox + CARD_W - 5.0,
+            oy + CARD_H - 4.5,
+            2.4,
+            Anchor::End,
+            t.muted,
+            format!("card #{index:03}  {date}"),
+        ));
+    }
 }
 
 /// The full A4 page: front and back side by side, a fold mark between them,
 /// and cutting instructions underneath.
-pub fn scene(card: &Card, index: usize, date: &str) -> Vec<Shape> {
+pub fn scene(card: &Card, index: usize, date: Option<&str>, t: &Theme) -> Vec<Shape> {
     let (ox, oy) = ORIGIN;
     let mut shapes = Vec::new();
 
@@ -303,8 +400,8 @@ pub fn scene(card: &Card, index: usize, date: &str) -> Vec<Shape> {
         format!("QWERTY card #{index:03}"),
     ));
 
-    front(&mut shapes, card, ox, oy);
-    back(&mut shapes, index, date, ox + CARD_W, oy);
+    front(&mut shapes, t, card, ox, oy);
+    back(&mut shapes, t, index, date, ox + CARD_W, oy);
 
     // Dashed fold mark above and below the cards.
     let fx = ox + CARD_W;
@@ -369,14 +466,14 @@ fn svg_grey(g: Grey) -> String {
     format!("#{v:02x}{v:02x}{v:02x}")
 }
 
-pub fn svg(card: &Card, index: usize, date: &str) -> String {
+pub fn svg(card: &Card, index: usize, date: Option<&str>, t: &Theme) -> String {
     let mut s = format!(
         "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n\
          <svg xmlns=\"http://www.w3.org/2000/svg\" width=\"{PAGE_W}mm\" height=\"{PAGE_H}mm\" \
          viewBox=\"0 0 {PAGE_W} {PAGE_H}\" font-family=\"DejaVu Sans Mono, Menlo, Consolas, Courier New, monospace\" \
          font-weight=\"bold\">\n"
     );
-    for shape in scene(card, index, date) {
+    for shape in scene(card, index, date, t) {
         match shape {
             Shape::Poly { pts, fill } => {
                 let points: Vec<String> =
@@ -419,7 +516,7 @@ pub fn svg(card: &Card, index: usize, date: &str) -> String {
 /// PDF with the same drawing, using the built-in Courier Bold font (no font
 /// file needed).
 #[cfg(feature = "pdf")]
-pub fn pdf(card: &Card, index: usize, date: &str) -> anyhow::Result<Vec<u8>> {
+pub fn pdf(card: &Card, index: usize, date: Option<&str>, t: &Theme) -> anyhow::Result<Vec<u8>> {
     use printpdf::{BuiltinFont, Color, Greyscale, Mm, PdfDocument, Point, Polygon};
 
     const PT_PER_MM: f32 = 72.0 / 25.4;
@@ -439,7 +536,7 @@ pub fn pdf(card: &Card, index: usize, date: &str) -> anyhow::Result<Vec<u8>> {
     let pt = |x: f32, y: f32| Point::new(Mm(x), Mm(PAGE_H - y));
     let grey = |g: Grey| Color::Greyscale(Greyscale::new(g, None));
 
-    for shape in scene(card, index, date) {
+    for shape in scene(card, index, date, t) {
         match shape {
             Shape::Poly { pts, fill } => {
                 layer.set_fill_color(grey(fill));
@@ -507,13 +604,27 @@ mod tests {
     fn text_contains_every_printed_character_and_space_code() {
         for layout in [Layout::Letters, Layout::Full] {
             let card = sample(layout);
-            let t = text(&card, 3, "2026-01-01");
+            let t = text(&card, 3, Some("2026-01-01"));
             assert!(t.starts_with("=== QWERTY card #003 ==="));
             assert!(t.contains(&format!("Space bar: {}", card.space_code)));
             for k in layout.keys() {
                 assert!(t.contains(card.get(k)));
             }
         }
+    }
+
+    #[test]
+    fn label_is_optional() {
+        let card = sample(Layout::Letters);
+        assert!(text(&card, 4, Some("2026-01-01")).contains("card #004 · 2026-01-01"));
+        assert!(!text(&card, 4, None).contains("card #004 ·"));
+        let has_label = |date| {
+            scene(&card, 4, date, &Theme::light())
+                .iter()
+                .any(|s| matches!(s, Shape::Text { text, .. } if text.starts_with("card #")))
+        };
+        assert!(has_label(Some("2026-01-01")));
+        assert!(!has_label(None));
     }
 
     #[test]
@@ -538,7 +649,7 @@ mod tests {
         for layout in [Layout::Letters, Layout::Full] {
             let card = sample(layout);
             let mut shapes = Vec::new();
-            front(&mut shapes, &card, 0.0, 0.0);
+            front(&mut shapes, &Theme::dark(), &card, 0.0, 0.0);
             for s in &shapes {
                 if let Shape::Poly { pts, .. } = s {
                     for &(x, y) in pts {
@@ -552,14 +663,20 @@ mod tests {
                 .filter(|s| matches!(s, Shape::Text { .. }))
                 .count();
             assert_eq!(texts, layout.keys().count() * 2 + 1);
-            inside_page(&scene(&card, 1, "2026-01-01"));
+            inside_page(&scene(&card, 1, Some("2026-01-01"), &Theme::dark()));
+            inside_page(&scene(&card, 1, Some("2026-01-01"), &Theme::light()));
         }
     }
 
     #[test]
     fn svg_is_well_formed_for_every_character() {
         // Full character set, including < & " ' which must be escaped.
-        let s = svg(&sample(Layout::Full), 1, "2026-01-01");
+        let s = svg(
+            &sample(Layout::Full),
+            1,
+            Some("2026-01-01"),
+            &Theme::light(),
+        );
         for (i, _) in s.match_indices('<') {
             let rest = &s[i + 1..];
             assert!(
@@ -584,7 +701,7 @@ mod tests {
     #[test]
     fn pdf_renders() {
         for layout in [Layout::Letters, Layout::Full] {
-            let bytes = pdf(&sample(layout), 1, "2026-01-01").unwrap();
+            let bytes = pdf(&sample(layout), 1, Some("2026-01-01"), &Theme::dark()).unwrap();
             assert!(bytes.starts_with(b"%PDF"));
         }
     }

@@ -62,6 +62,15 @@ struct Args {
     #[arg(short, long, value_enum, default_value_t = card::Layout::Letters)]
     layout: card::Layout,
 
+    /// Black card with white keys instead of the default white card
+    /// (uses far more ink; leaves a thin white border on direct-to-card printers)
+    #[arg(long)]
+    dark: bool,
+
+    /// Print the card number and date on the card
+    #[arg(long)]
+    label: bool,
+
     /// Include characters that are easy to misread on paper (l 1 I | O 0 ' " `)
     #[arg(long)]
     allow_ambiguous: bool,
@@ -95,12 +104,18 @@ fn run(args: Args) -> anyhow::Result<()> {
 
     let chars = card::charset(args.allow_ambiguous);
     let date = today_utc();
+    let label = args.label.then_some(date.as_str());
     let mut rng = rand::rngs::OsRng;
+    let theme = if args.dark {
+        render::Theme::dark()
+    } else {
+        render::Theme::light()
+    };
 
     if args.stdout {
         for i in 1..=args.count as usize {
             let c = card::generate(&mut rng, &chars, args.layout);
-            print!("{}", render::text(&c, i, &date));
+            print!("{}", render::text(&c, i, label));
             if i < args.count as usize {
                 println!();
             }
@@ -131,9 +146,9 @@ fn run(args: Args) -> anyhow::Result<()> {
         let c = card::generate(&mut rng, &chars, args.layout);
         let index = i + 1;
         let bytes = match format {
-            Format::Text => render::text(&c, index, &date).into_bytes(),
-            Format::Svg => render::svg(&c, index, &date).into_bytes(),
-            Format::Pdf => render_pdf(&c, index, &date)?,
+            Format::Text => render::text(&c, index, label).into_bytes(),
+            Format::Svg => render::svg(&c, index, label, &theme).into_bytes(),
+            Format::Pdf => render_pdf(&c, index, label, &theme)?,
         };
         write_private(path, &bytes, args.force)?;
     }
@@ -147,12 +162,22 @@ fn run(args: Args) -> anyhow::Result<()> {
 }
 
 #[cfg(feature = "pdf")]
-fn render_pdf(c: &card::Card, index: usize, date: &str) -> anyhow::Result<Vec<u8>> {
-    render::pdf(c, index, date)
+fn render_pdf(
+    c: &card::Card,
+    index: usize,
+    date: Option<&str>,
+    theme: &render::Theme,
+) -> anyhow::Result<Vec<u8>> {
+    render::pdf(c, index, date, theme)
 }
 
 #[cfg(not(feature = "pdf"))]
-fn render_pdf(_: &card::Card, _: usize, _: &str) -> anyhow::Result<Vec<u8>> {
+fn render_pdf(
+    _: &card::Card,
+    _: usize,
+    _: Option<&str>,
+    _: &render::Theme,
+) -> anyhow::Result<Vec<u8>> {
     unreachable!("PDF support is checked before generating")
 }
 

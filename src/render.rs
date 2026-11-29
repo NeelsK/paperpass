@@ -11,7 +11,7 @@ use crate::card::Card;
 /// `label` is the date for the "card #NNN · date" line, or `None` to leave it off.
 pub fn text(card: &Card, index: usize, label: Option<&str>) -> String {
     const CELL: usize = 3;
-    let mut out = format!("=== QWERTY card #{index:03} ===\n\n");
+    let mut out = format!("=== PaperPass card #{index:03} ===\n\n");
     for (row, offset) in card.layout.rows().iter().zip(card.layout.offsets()) {
         let indent = " ".repeat((offset * CELL as f32).round() as usize);
         let keys: String = row
@@ -397,7 +397,7 @@ pub fn scene(card: &Card, index: usize, date: Option<&str>, t: &Theme) -> Vec<Sh
         5.0,
         Anchor::Start,
         BLACK,
-        format!("QWERTY card #{index:03}"),
+        format!("PaperPass card #{index:03}"),
     ));
 
     front(&mut shapes, t, card, ox, oy);
@@ -524,7 +524,7 @@ pub fn pdf(card: &Card, index: usize, date: Option<&str>, t: &Theme) -> anyhow::
     const MONO_ADVANCE: f32 = 0.6;
 
     let (doc, page, layer) = PdfDocument::new(
-        format!("QWERTY card #{index:03}"),
+        format!("PaperPass card #{index:03}"),
         Mm(PAGE_W),
         Mm(PAGE_H),
         "Card",
@@ -605,7 +605,7 @@ mod tests {
         for layout in [Layout::Letters, Layout::Full] {
             let card = sample(layout);
             let t = text(&card, 3, Some("2026-01-01"));
-            assert!(t.starts_with("=== QWERTY card #003 ==="));
+            assert!(t.starts_with("=== PaperPass card #003 ==="));
             assert!(t.contains(&format!("Space bar: {}", card.space_code)));
             for k in layout.keys() {
                 assert!(t.contains(card.get(k)));

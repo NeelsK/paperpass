@@ -1,6 +1,6 @@
-# qwertycard
+# PaperPass
 
-Generates printable QWERTY password cards. Each card maps the keys of a US
+Generates printable password cards. Each card maps the keys of a US
 keyboard to random characters and adds a random 8-character code on the space
 bar. A password is the space-bar code, then your secret, then the site's name,
 with the secret and site name typed through the card (each letter replaced by
@@ -12,7 +12,7 @@ lost card alone is not enough.
 ```sh
 cargo build --release            # with PDF output (default)
 cargo build --release --no-default-features   # text and SVG only
-cargo install --path .           # puts `qwertycard` in ~/.cargo/bin
+cargo install --path .           # puts `paperpass` in ~/.cargo/bin
 ```
 
 Needs Rust 1.85 or later (edition 2024).
@@ -20,13 +20,13 @@ Needs Rust 1.85 or later (edition 2024).
 ## Use
 
 ```sh
-qwertycard                     # one text card in ./cards
-qwertycard -c 3 -f svg         # three SVG cards
-qwertycard -p                  # PDF (same as -f pdf)
-qwertycard -p --dark           # PDF, black card
-qwertycard -c 2 -p --label     # two PDFs, each marked with its number and date
-qwertycard --stdout            # print a text card to the terminal, no files
-qwertycard -o ~/tmp/cards -p   # choose the output folder
+paperpass                     # one text card in ./cards
+paperpass -c 3 -f svg         # three SVG cards
+paperpass -p                  # PDF (same as -f pdf)
+paperpass -p --dark           # PDF, black card
+paperpass -c 2 -p --label     # two PDFs, each marked with its number and date
+paperpass --stdout            # print a text card to the terminal, no files
+paperpass -o ~/tmp/cards -p   # choose the output folder
 ```
 
 | Option | Meaning |

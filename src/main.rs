@@ -1,4 +1,4 @@
-//! qwertycard: generate printable QWERTY password cards.
+//! PaperPass: generate printable password cards.
 
 mod card;
 mod render;
@@ -30,7 +30,7 @@ impl Format {
     }
 }
 
-/// Generate printable QWERTY password cards.
+/// PaperPass: generate printable password cards.
 ///
 /// Each card maps every key of a US keyboard to a random character, plus a
 /// random code for the space bar. Treat the output like a password: print it,
@@ -248,7 +248,7 @@ mod tests {
 
     #[test]
     fn write_private_refuses_overwrite_without_force() {
-        let dir = std::env::temp_dir().join(format!("qwertycard-test-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("paperpass-test-{}", std::process::id()));
         fs::create_dir_all(&dir).unwrap();
         let p = dir.join("card.txt");
         let _ = fs::remove_file(&p);

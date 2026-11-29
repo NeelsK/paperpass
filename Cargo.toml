@@ -1,9 +1,9 @@
 [package]
-name = "qwertycard"
+name = "paperpass"
 version = "0.1.0"
 edition = "2024"
 rust-version = "1.85"
-description = "Generate printable QWERTY password cards"
+description = "PaperPass: printable password cards"
 
 [dependencies]
 anyhow = "1.0"

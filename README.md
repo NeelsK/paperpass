@@ -1,5 +1,8 @@
 # PaperPass
 
+The idea was shamlessly stolen from https://www.qwertycards.com/
+
+
 Generates printable password cards. Each card maps the keys of a US
 keyboard to random characters and adds a random 8-character code on the space
 bar. A password is the space-bar code, then your secret, then the site's name,
